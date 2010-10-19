@@ -199,7 +199,7 @@ class ProgressWindow(Window):
             self.move(0, x)
             # Color of the progress indicator
             self.attron(curses.color_pair(1))
-            self.insstr('|')
+            self.insstr('O')
             self.attroff(curses.color_pair(1))
         self.touchwin()
         self.refresh()
@@ -565,7 +565,7 @@ class ListEntry:
         return self.tagged == 1
 
     def __str__(self):
-        mark = self.is_tagged() and "#" or " "
+        mark = self.is_tagged() and "*" or " "
         return "%s %s%s" % (mark, self.vp(), self.slash)
 
     def vp(self):
