@@ -45,22 +45,7 @@ try: import locale; locale.setlocale(locale.LC_ALL, "")
 except: pass
 
 # ------------------------------------------
-_locale_domain = "play"
-_locale_dir = "/usr/local/share/locale"
-
-try:
-    import gettext  # python 2.0
-    gettext.install(_locale_domain, _locale_dir)
-except ImportError:
-    try:
-        import fintl
-        fintl.bindtextdomain(_locale_domain, _locale_dir)
-        fintl.textdomain(_locale_domain)
-        _ = fintl.gettext
-    except ImportError:
-        def _(s): return s
-except:
-    def _(s): return s
+def _(s): return s # Removed gettext support
 
 # ------------------------------------------
 XTERM = re.search("rxvt|xterm", os.environ["TERM"])
@@ -1720,10 +1705,6 @@ def VALID_SONG(name):
 def VALID_PLAYLIST(name):
     if re.search("\.(m3u|pls)$", name, re.I):
         return 1
-
-for rc in [os.path.expanduser("~/.playrc"), "/etc/playrc"]:
-    try: execfile(rc); break
-    except IOError: pass
 
 # ------------------------------------------
 if __name__ == "__main__":
