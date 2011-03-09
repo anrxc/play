@@ -6,7 +6,7 @@ __version__ = "play 1.00"
 """
 play - A curses front-end for various audio players based on cplay
 Copyright (C) 1998-2005 Ulf Betlehem <flu@iki.fi>
-Copyright (C) 2008-2010 Adrian C. <anrxc@sysphere.org>
+Copyright (C) 2008-2011 Adrian C. <anrxc@sysphere.org>
 
 This program is free software; you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -46,7 +46,8 @@ except: pass
 
 # ------------------------------------------
 XTERM = re.search("rxvt|xterm", os.environ["TERM"])
-CONTROL_FIFO = "%s/play-control-%s" % (os.environ.get("TMPDIR", "/tmp"), os.environ["USER"])
+CONTROL_FIFO = "%s/play-control-%s" % (
+    os.environ.get("TMPDIR", "/tmp"), os.environ["USER"])
 
 # ------------------------------------------
 def which(program):
@@ -141,8 +142,8 @@ class Window:
 
     def newwin(self):
         # http://mail.python.org/pipermail/python-list/2000-May/033180.html
-        self.parr, self.parc = os.popen('stty size', 'r').read().split()
-        return curses.newwin(int(self.parr), int(self.parc), 0, 0)
+        self.prc = os.popen('%s size' % which('stty'), 'r').read().split()
+        return curses.newwin(int(self.prc[0]), int(self.prc[1]), 0, 0)
 
     def resize(self):
         self.w = self.newwin()
