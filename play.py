@@ -1174,9 +1174,9 @@ class Player:
         self.argv = string.split(self.commandline)
         self.argv[0] = which(self.argv[0])
         for i in range(len(self.argv)):
-            if self.argv[i] == "{file}":
+            if self.argv[i] in ["%s", "{file}"]:
                 self.argv[i] = entry.pathname
-            if self.argv[i] == "{offset}":
+            if self.argv[i] in ["%d", "{offset}"]:
                 self.argv[i] = str(offset*self.fps)
         self.entry = entry
         self.offset = offset
