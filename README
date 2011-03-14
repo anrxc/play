@@ -20,7 +20,7 @@ Miscellaneous:
         from the id3-py project: http://id3-py.sourceforge.net/
 
         A playlist can contain URLs, but the playlist itself will have
-        to be local. For mpeg streaming, splay is recommended.
+        to be local. For mpeg streaming splay is recommended.
 
         It is also possible to pipe a playlist to play, as stdin will
         be reopened on startup unless it is attached to a tty.
@@ -33,3 +33,8 @@ Authors:
         years for cplay's home, and code, to resurface it was finally
         forked. This exceptional software, originally written by Ulf
         Betlehem, should not be forgotten.
+
+        In March of 2011 a cplay branch was found on GitHub, published
+        by Tomi Pievilainen, with some interesting patches on top of
+        the original cplay. Very much like play includes. From this
+        code MPlayer support was added to play.
