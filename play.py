@@ -118,8 +118,11 @@ class Window:
 
     def insstr(self, s):
         if not s: return
-        self.w.addstr(s[:-1])
-        self.w.hline(ord(s[-1]), 1)  # insch() work-around
+        try:
+            self.w.addstr(s[:-1])
+            self.w.hline(ord(s[-1]), 1)  # insch() work-around
+        except:
+            pass
 
     def __getattr__(self, name):
         return getattr(self.w, name)
