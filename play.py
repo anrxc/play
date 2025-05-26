@@ -1,4 +1,4 @@
-#!/usr/bin/env python2
+#!/usr/bin/env python3
 # -*- mode:python; coding:utf-8 -*-
 
 __version__ = "play 1.00"
@@ -45,6 +45,11 @@ except ImportError: tty = None
 try: import locale; locale.setlocale(locale.LC_ALL, "")
 except: pass
 
+# TODO: see ossaudiodev note, then delete these two lines when resolved
+# - shebang left as python3, but maximum supported version is 3.12 until ossaudiodev dependency is removed
+import warnings
+warnings.filterwarnings("ignore")
+
 # ------------------------------------------
 XTERM = re.search("rxvt|xterm", os.environ["TERM"])
 CONTROL_FIFO = "%s/play-control-%s" % (
@@ -52,7 +57,7 @@ CONTROL_FIFO = "%s/play-control-%s" % (
 
 # ------------------------------------------
 def which(program):
-    for path in string.split(os.environ["PATH"], ":"):
+    for path in str.split(os.environ["PATH"], ":"):
         if os.path.exists(os.path.join(path, program)):
             return os.path.join(path, program)
 
@@ -86,10 +91,10 @@ class Keymap:
         self.methods = [None] * curses.KEY_MAX
 
     def bind(self, key, method, args=None):
-        if type(key) in (TupleType, ListType):
+        if type(key) in (tuple, list):
             for i in key: self.bind(i, method, args)
             return
-        if type(key) is StringType:
+        if type(key) is str:
             key = ord(key)
         self.methods[key] = (method, args)
 
@@ -105,7 +110,7 @@ class Keymap:
 
 # ------------------------------------------
 class Window:
-    chars = string.letters+string.digits+string.punctuation+string.whitespace
+    chars = string.ascii_letters+string.digits+string.punctuation+string.whitespace
 
     def __init__(self, parent):
         self.parent = parent
@@ -281,7 +286,7 @@ class RootWindow(Window):
         keymap.bind([curses.KEY_RIGHT, 6], app.seek, (1, 1)) # C-f
         keymap.bind([1, '^'], app.seek, (0, 0)) # C-a
         keymap.bind([5, '$'], app.seek, (-1, 0)) # C-e
-        keymap.bind(range(48,58), app.key_volume) # 0123456789
+        keymap.bind(list(range(48,58)), app.key_volume) # 0123456789
         keymap.bind(['+', '='], app.mixer, ("cue", 1))
         keymap.bind('-', app.mixer, ("cue", -1))
         keymap.bind('n', app.next_song, ())
@@ -513,7 +518,7 @@ class HelpWindow(ListWindow):
         ListWindow.__init__(self, parent)
         self.name = "Help"
         self.keymap.bind('q', self.parent.help, ())
-        self.buffer = string.split("""\
+        self.buffer = str.split("""\
   Global                               t, T  : tag current/regex
   ------                               u, U  : untag current/regex
   Up, Down, k, j, C-p, C-n,            Sp, i : invert current/all
@@ -611,7 +616,7 @@ class TagListWindow(ListWindow):
         s = app.input_string
         curses.endwin()
         sys.stderr.write("\n")
-        argv = map(lambda x: x.pathname, self.get_tagged())
+        argv = [x.pathname for x in self.get_tagged()]
         argv or self.current() and argv.append(self.current().pathname)
         r = subprocess.call(" ".join([s] + argv), shell=True)
         sys.stderr.write("\nshell returned %s, press return!\n" % r)
@@ -626,7 +631,7 @@ class TagListWindow(ListWindow):
     def complete_generic(self, line, quote=0):
         import glob
         if quote:
-            s = re.sub('.*[^\\\\][ \'"()\[\]{}$`]', '', line)
+            s = re.sub('.*[^\\\\][ \'"()\\[\\]{}$`]', '', line)
             s, part = re.sub('\\\\', '', s), line[:len(line)-len(s)]
         else:
             s, part = line, ""
@@ -643,7 +648,7 @@ class TagListWindow(ListWindow):
                    if result[i] != lm[i]:
                         lm = lm[:i]
                         break
-        if quote: lm = re.sub('([ \'"()\[\]{}$`])', '\\\\\\1', lm)
+        if quote: lm = re.sub('([ \'"()\\[\\]{}$`])', '\\\\\\1', lm)
         return part + lm
 
     def command_change_viewpoint(self, klass=ListEntry):
@@ -681,14 +686,14 @@ class TagListWindow(ListWindow):
                     entry.set_tagged(self.tag_value)
             self.update()
             app.status("ok", 1)
-        except re.error, e:
+        except re.error as e:
             app.status(e, 2)
 
     def get_tagged(self):
-        return filter(lambda x: x.is_tagged(), self.buffer)
+        return [x for x in self.buffer if x.is_tagged()]
 
     def not_tagged(self, l):
-        return filter(lambda x: not x.is_tagged(), l)
+        return [x for x in l if not x.is_tagged()]
 
 # ------------------------------------------
 class FilelistWindow(TagListWindow):
@@ -745,7 +750,7 @@ class FilelistWindow(TagListWindow):
 
     def stop_search_recursively(self):
         try: re_tmp = re.compile(app.input_string, re.I)
-        except re.error, e:
+        except re.error as e:
             app.status(e, 2)
             return
         app.status("Searching...")
@@ -814,7 +819,7 @@ class FilelistWindow(TagListWindow):
             for self.bufptr in range(len(self.buffer)):
                 if self.buffer[self.bufptr].filename == prevdir: break
             else: self.bufptr = 0
-        elif self.oldposition.has_key(self.cwd):
+        elif self.cwd in self.oldposition:
             self.bufptr = self.oldposition[self.cwd]
         else: self.bufptr = 0
         self.parent.update_title()
@@ -923,8 +928,8 @@ class PlaylistWindow(TagListWindow):
                     self.add_playlist(pathname)
                 if os.path.isdir(pathname):
                     subdirs.append(pathname)
-            map(self.add_dir, subdirs)
-        except Exception, e:
+            list(map(self.add_dir, subdirs))
+        except Exception as e:
             app.status(e, 2)
 
     def add_m3u(self, line):
@@ -937,15 +942,15 @@ class PlaylistWindow(TagListWindow):
 
     def add_pls(self, line):
         # todo - support title & length
-        m = re.match("File(\d+)=(.*)", line)
+        m = re.match("File(\\d+)=(.*)", line)
         if m: self.append(PlaylistEntry(self.fix_url(m.group(2))))
 
     def add_playlist(self, pathname):
         self.pathname = pathname
-        if re.search("\.m3u$", pathname, re.I): f = self.add_m3u
-        if re.search("\.pls$", pathname, re.I): f = self.add_pls
+        if re.search("\\.m3u$", pathname, re.I): f = self.add_m3u
+        if re.search("\\.pls$", pathname, re.I): f = self.add_pls
         file = open(pathname)
-        map(f, map(string.strip, file.readlines()))
+        list(map(f, list(map(string.strip, file.readlines()))))
         file.close()
 
     def add(self, pathname, quiet=0):
@@ -962,7 +967,7 @@ class PlaylistWindow(TagListWindow):
             filename = os.path.basename(pathname) or pathname
             quiet or self.update()
             quiet or app.status("Added: %s" % filename, 1)
-        except Exception, e:
+        except Exception as e:
             app.status(e, 2)
 
     def fix_url(self, url):
@@ -1108,7 +1113,7 @@ class PlaylistWindow(TagListWindow):
         pathname = app.input_string
         if pathname[0] != '/':
             pathname = os.path.join(app.win_filelist.cwd, pathname)
-        if not re.search("\.m3u$", pathname, re.I):
+        if not re.search("\\.m3u$", pathname, re.I):
             pathname = "%s%s" % (pathname, ".m3u")
         try:
             file = open(pathname, "w")
@@ -1117,7 +1122,7 @@ class PlaylistWindow(TagListWindow):
             file.close()
             self.pathname = pathname
             app.status("ok", 1)
-        except IOError, e:
+        except IOError as e:
             app.status(e, 2)
 
 # ------------------------------------------
@@ -1128,14 +1133,14 @@ def get_tag(pathname):
     tags = {}
     tagb = "N/A - " + os.path.basename(pathname)
 
-    if re.compile(".*\.ogg$", re.I).match(pathname):
+    if re.compile(".*\\.ogg$", re.I).match(pathname):
         try:
             import ogg.vorbis
             vf = ogg.vorbis.VorbisFile(pathname)
             vc = vf.comment()
             tags = vc.as_dict()
         except: return tagb
-    elif re.compile(".*\.mp3$", re.I).match(pathname):
+    elif re.compile(".*\\.mp3$", re.I).match(pathname):
         try:
             import ID3
             vc = ID3.ID3(pathname, as_tuple=1)
@@ -1148,7 +1153,7 @@ def get_tag(pathname):
                     'ALBUM' : 'TALB', 'ARTIST' : 'TPE1', 'TITLE' : 'TIT2',
                     'YEAR'  : 'TYER', 'GENRE'  : 'TCON', 'TRACKNUMBER' : 'TRCK'
                 }
-                for tag, fid in tagtoframeid.items():
+                for tag, fid in list(tagtoframeid.items()):
                     try:
                         index = vc.index(fid)
                         tags[tag] = (vc[index]["text"],)
@@ -1192,7 +1197,7 @@ class Player:
         self.tid = None
 
     def setup(self, entry, offset):
-        self.argv = string.split(self.commandline)
+        self.argv = str.split(self.commandline)
         self.argv[0] = which(self.argv[0])
         for i in range(len(self.argv)):
             if self.argv[i] in ["%s", "{file}"]:
@@ -1292,49 +1297,51 @@ class Player:
 
 # ------------------------------------------
 class FrameOffsetPlayer(Player):
-    re_progress = re.compile("Time.*\s(\d+):(\d+).*\[(\d+):(\d+)")
+    re_progress = re.compile("Time.*\\s(\\d+):(\\d+).*\\[(\\d+):(\\d+)")
 
     def parse_buf(self):
         match = self.re_progress.search(self.buf)
         if match:
-            m1, s1, m2, s2 = map(string.atoi, match.groups())
+            m1, s1, m2, s2 = list(map(int, match.groups()))
             head, tail = m1*60+s1, m2*60+s2
             self.set_position(head, head+tail)
 
 # ------------------------------------------
 class FrameOffsetPlayerMpp(Player):
-    re_progress = re.compile(".*\s(\d+):(\d+).*\s(\d+):(\d+)")
+    re_progress = re.compile(rb".*\\s(\\d+):(\\d+).*\\s(\\d+):(\\d+)")
 
     def parse_buf(self):
         match = self.re_progress.search(self.buf)
         if match:
-            m1, s1, m2, s2 = map(string.atoi, match.groups())
+            m1, s1, m2, s2 = list(map(int, match.groups()))
             head = m1*60+s1
             tail = (m2*60+s2) - head
             self.set_position(head, head+tail)
 
 # ------------------------------------------
 class TimeOffsetPlayer(Player):
-    re_progress = re.compile("(\d+):(\d+):(\d+)")
+    re_progress = re.compile(rb"(\\d+):(\\d+):(\\d+)")
 
     def parse_buf(self):
         match = self.re_progress.search(self.buf)
         if match:
-            h, m, s = map(string.atoi, match.groups())
+            h, m, s = list(map(int, match.groups()))
             tail = h*3600+m*60+s
             head = max(self.length, tail) - tail
             self.set_position(head, head+tail)
 
 # ------------------------------------------
+# TODO: apply *final* re_progress fix to other players
 class TimeOffsetPlayerMplayer(Player):
-    re_progress = re.compile("^A:.*?(\d+)\.\d \([^)]+\) of (\d+)\.\d")
+    # TODO is "rb" decode for can't use string pattern on bytes like object?
+    re_progress = re.compile(rb"^A:.*?(\d+)\.\d \([^)]+\) of (\d+)\.\d")
 
     def play(self):
         self.fd = None
         try:
             if os.path.exists(CONTROL_FIFO + "-mplayer"):
                 os.unlink(CONTROL_FIFO + "-mplayer")
-            os.mkfifo(CONTROL_FIFO + "-mplayer", 0600)
+            os.mkfifo(CONTROL_FIFO + "-mplayer", 0o600)
             Player.play(self)
             self.fd = open(CONTROL_FIFO + "-mplayer", "w")
             self.fd.write("seek %d\n" % self.offset)
@@ -1346,7 +1353,8 @@ class TimeOffsetPlayerMplayer(Player):
     def parse_buf(self):
         match = self.re_progress.search(self.buf)
         if match:
-            curS, totS = map(string.atoi, match.groups())
+            # TODO: double check string.atoi to int was correct
+            curS, totS = list(map(int, match.groups()))
             position, length = curS, totS
             self.set_position(position, length)
 
@@ -1367,7 +1375,12 @@ class Timeout:
         self.dict = {}
 
     def add(self, timeout, func, args=()):
+        # TODO: fix Timeout object has no attribute __next__
+        #try:
+        #tid = self.__next__ = self.__next__ + 1
         tid = self.next = self.next + 1
+        #except AttributeError:
+        #    tid = 0
         self.dict[tid] = (func, args, time.time() + timeout)
         return tid
 
@@ -1375,7 +1388,7 @@ class Timeout:
         del self.dict[tid]
 
     def check(self, now):
-        for tid, (func, args, timeout) in self.dict.items():
+        for tid, (func, args, timeout) in list(self.dict.items()):
             if now >= timeout:
                 self.remove(tid)
                 func(*args)
@@ -1402,14 +1415,14 @@ class FIFOControl:
         try:
             if os.path.exists(CONTROL_FIFO):
                 os.unlink(CONTROL_FIFO)
-            os.mkfifo(CONTROL_FIFO, 0600)
+            os.mkfifo(CONTROL_FIFO, 0o600)
             self.fd = open(CONTROL_FIFO, "rb+", 0)
         except IOError:
             return
 
     def handle_command(self):
         argv = self.fd.readline().strip().split(" ", 1)
-        if argv[0] in self.commands.keys():
+        if argv[0] in list(self.commands.keys()):
             f, a = self.commands[argv[0]]
             if a is None: a = argv[1:]
             f(*a)
@@ -1503,7 +1516,7 @@ class Application:
         except curses.error: return
         XTERM and sys.stderr.write("\033]0;%s\a" % "xterm")
         tty and tty.tcsetattr(sys.stdin.fileno(), tty.TCSADRAIN, self.tcattr)
-        print
+        print()
         try:
             if os.path.exists(CONTROL_FIFO):
                 os.unlink(CONTROL_FIFO)
@@ -1586,10 +1599,16 @@ class Application:
 
     def mixer(self, cmd=None, arg=None):
         try: self._mixer(cmd, arg)
-        except Exception, e: app.status(e, 2)
+        except Exception as e: app.status(e, 2)
 
     def _mixer(self, cmd, arg):
+        # TODO: ossaudiodev to be removed in Python 3.13, is 'oss' OK
+        #       or must we proceed to using some PulseAudio trash?
         try:
+            # NOTE: - do not forget to 'modprobe snd_mixer_oss'
+            #       - or add to /etc/modules-load.d/auto-local.conf:
+            #         # Sound drivers
+            #         snd_mixer_oss
             import ossaudiodev
             mixer = ossaudiodev.openmixer()
             get, set = mixer.get, mixer.set
@@ -1597,6 +1616,8 @@ class Application:
                 [['MASTER', ossaudiodev.SOUND_MIXER_VOLUME],
                  ['PCM', ossaudiodev.SOUND_MIXER_PCM]]
         except ImportError:
+            # TODO: - is this newer or older than ossaudiodev? I forgot.
+            #       - if newer and no deprecation then keep using instead of any PulseAudio
             import oss
             mixer = oss.open_mixer()
             get, set = mixer.read_channel, mixer.write_channel
@@ -1634,7 +1655,7 @@ class Application:
         elif ch == 21: # C-u
             self.input_string = ""
         elif ch == 23: # C-w
-            self.input_string = re.sub("((.* )?)\w.*", "\\1", self.input_string)
+            self.input_string = re.sub("((.* )?)\\w.*", "\\1", self.input_string)
         elif ch:
             self.input_string = "%s%c" % (self.input_string, ch)
         self.show_input()
@@ -1689,7 +1710,7 @@ def main():
 
     playlist = []
     if not sys.stdin.isatty():
-        playlist = map(string.strip, sys.stdin.readlines())
+        playlist = list(map(string.strip, sys.stdin.readlines()))
         os.close(0)
         os.open("/dev/tty", 0)
     try:
@@ -1716,21 +1737,21 @@ def main():
 
 # ------------------------------------------
 PLAYERS = [
-    FrameOffsetPlayer("ogg123 -q -v -k %d %s", "\.(ogg)$"),
-    FrameOffsetPlayer("splay -f -k %d %s", "(^http://|\.mp[123]$)", 38.28),
-    FrameOffsetPlayer("mpg123 -q -v -k %d %s", "(^http://|\.mp[123]$)", 38.28),
-    FrameOffsetPlayer("mpg321 -q -v -k %d %s", "(^http://|\.mp[123]$)", 38.28),
-    FrameOffsetPlayerMpp("mppdec --gain 2 --start %d %s", "\.mp[cp+]$"),
+    FrameOffsetPlayer("ogg123 -q -v -k %d %s", "\\.(ogg)$"),
+    FrameOffsetPlayer("splay -f -k %d %s", "(^http://|\\.mp[123]$)", 38.28),
+    FrameOffsetPlayer("mpg123 -q -v -k %d %s", "(^http://|\\.mp[123]$)", 38.28),
+    FrameOffsetPlayer("mpg321 -q -v -k %d %s", "(^http://|\\.mp[123]$)", 38.28),
+    FrameOffsetPlayerMpp("mppdec --gain 2 --start %d %s", "\\.mp[cp+]$"),
     TimeOffsetPlayerMplayer("mplayer -input file=%s -vc null -vo null {file}" %
                             (CONTROL_FIFO + "-mplayer"),
-                            "^http://|\.(mp[1234]|ogg|oga|flac|spx|mp[cp+]|mod|xm|fm|s3m|" +
+                            "^http://|\\.(mp[1234]|ogg|oga|flac|spx|mp[cp+]|mod|xm|fm|s3m|" +
                             "med|col|669|it|mtm|stm|aiff|au|cdr|wav|wma|m4a|m4b)$"),
-    TimeOffsetPlayer("madplay -v --display-time=remaining -s %d %s", "\.mp[123]$"),
-    FrameOffsetPlayer("ogg123 -q -v -k %d %s", "\.(oga|flac|spx)$"),
-    NoOffsetPlayer("mikmod -q -p0 %s", "\.(mod|xm|fm|s3m|med|col|669|it|mtm)$"),
-    NoOffsetPlayer("xmp -q %s", "\.(mod|xm|fm|s3m|med|col|669|it|mtm|stm)$"),
-    NoOffsetPlayer("play %s", "\.(aiff|au|cdr|mp3|ogg|wav)$"),
-    NoOffsetPlayer("speexdec %s", "\.spx$"),
+    TimeOffsetPlayer("madplay -v --display-time=remaining -s %d %s", "\\.mp[123]$"),
+    FrameOffsetPlayer("ogg123 -q -v -k %d %s", "\\.(oga|flac|spx)$"),
+    NoOffsetPlayer("mikmod -q -p0 %s", "\\.(mod|xm|fm|s3m|med|col|669|it|mtm)$"),
+    NoOffsetPlayer("xmp -q %s", "\\.(mod|xm|fm|s3m|med|col|669|it|mtm|stm)$"),
+    NoOffsetPlayer("play %s", "\\.(aiff|au|cdr|mp3|ogg|wav)$"),
+    NoOffsetPlayer("speexdec %s", "\\.spx$"),
     ]
 
 MACRO = {}
@@ -1741,7 +1762,7 @@ def VALID_SONG(name):
             return 1
 
 def VALID_PLAYLIST(name):
-    if re.search("\.(m3u|pls)$", name, re.I):
+    if re.search("\\.(m3u|pls)$", name, re.I):
         return 1
 
 # ------------------------------------------
