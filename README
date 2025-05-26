@@ -19,6 +19,10 @@ Miscellaneous:
         use 'id3-py' or 'pyid3lib' for MP3 tags, and 'pyvorbis' for
         OGG tags.
 
+        Seemingly after Python v3 none of the above mentioned projects
+        have been ported to v3, support for python3-mutagen has been
+        added.
+
         A playlist can contain URLs, but the playlist itself will have
         to be local. For mpeg streaming use splay or mplayer.
 
@@ -32,7 +36,7 @@ Authors:
         play is being maintained by Adrian C. After waiting over 2
         years for cplay's home, and code, to resurface it was finally
         forked. This exceptional software, originally written by Ulf
-        Betlehem, should not be forgotten.
+        Betlehem, should not be forgotten!
 
         MPlayer support was added to play from the excellent work done
         by Tom Adams and Tomi Pievilainen on GitHub.com.

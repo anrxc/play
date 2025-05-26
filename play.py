@@ -1133,6 +1133,8 @@ def get_tag(pathname):
     tags = {}
     tagb = "N/A - " + os.path.basename(pathname)
 
+    # TODO: try to use mutagen for ogg, mp3 and flac tags all in one.
+    #       - mp3 mutagen done, do ogg and flac also have the 'easy mode'?
     if re.compile(".*\\.ogg$", re.I).match(pathname):
         try:
             import ogg.vorbis
@@ -1160,6 +1162,13 @@ def get_tag(pathname):
                     except ValueError:
                         if tag in ["ARTIST", "TITLE"]: tags[tag] = ("",)
                         else: tags[tag] = ("N/A",)
+            except ImportError:
+                try:
+                    from mutagen.easyid3 import EasyID3
+                    from mutagen.mp3 import MP3
+                    vc = MP3(pathname, ID3=EasyID3)
+                    tags = {k.upper(): v for k, v in vc.items()}
+                except: pass
             except: pass
         except: return tagb
     else:
@@ -1167,15 +1176,23 @@ def get_tag(pathname):
 
     artist = tags.get("ARTIST", [""])[0]
     title = tags.get("TITLE", [""])[0]
+
     try:
         import codecs
         if artist and title:
-            tagb = codecs.latin_1_encode(artist)[0] + " - " + codecs.latin_1_encode(title)[0]
+            if "mutagen.easyid3" in sys.modules:
+                tagb = codecs.latin_1_encode(artist)[0] + b" - " + codecs.latin_1_encode(title)[0]
+                tagb = tagb.decode("latin-1")
+            else:
+                tagb = codecs.latin_1_encode(artist)[0] + " - " + codecs.latin_1_encode(title)[0]
         elif artist:
             tagb = artist
         elif title:
             tagb = title
-        return codecs.latin_1_encode(tagb)[0]
+        if "mutagen.easyid3" in sys.modules:
+            return codecs.latin_1_encode(str(tagb))[0].decode("latin-1")
+        else:
+            return codecs.latin_1_encode(tagb)[0]
     except: return tagb
 
 # ------------------------------------------
