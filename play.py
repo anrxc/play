@@ -950,7 +950,7 @@ class PlaylistWindow(TagListWindow):
         if re.search("\\.m3u$", pathname, re.I): f = self.add_m3u
         if re.search("\\.pls$", pathname, re.I): f = self.add_pls
         file = open(pathname)
-        list(map(f, list(map(string.strip, file.readlines()))))
+        list(map(f, list(map(str.strip, file.readlines()))))
         file.close()
 
     def add(self, pathname, quiet=0):
@@ -1727,7 +1727,7 @@ def main():
 
     playlist = []
     if not sys.stdin.isatty():
-        playlist = list(map(string.strip, sys.stdin.readlines()))
+        playlist = list(map(str.strip, sys.stdin.readlines()))
         os.close(0)
         os.open("/dev/tty", 0)
     try:
