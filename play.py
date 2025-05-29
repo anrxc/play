@@ -1657,7 +1657,7 @@ class Application:
                                 self.channels = self.channels or [['MASTER', element], ['PCM', element]]
                             except OSError:
                                 return
-                    get, set = element.get_volume_tuple, element.set_volume_tuple
+                    get, set, mrn = element.get_volume_tuple, element.set_volume_tuple, element.get_volume_range
                 except ImportError:
                     # todo - potentially support python3-alsaaudio here, but why
                     #        the hell does it depend on jquery and javascript??
@@ -1670,15 +1670,18 @@ class Application:
         if cmd == "toggle": self.channels.insert(0, self.channels.pop())
         name, channel = self.channels[0]
         if self.pyalsafound:
-            # oss/ossaudiodev scale is 0 to 100, but pyalsa scale is 0 to 65536
-            if cmd == "cue": arg = int(min(65536, max(0, get()[0] + (65536*arg)/100)))
+            # oss/ossaudiodev scale is 0 to 100, but pyalsa scale seems to
+            # vary wildly from 0-65536 on Debian and 0 to 127 on archlinux
+            try:    mixermaxrange = int(mrn()[1])
+            except: mixermaxrange = int(100)
+            if cmd == "cue": arg = int(min(mixermaxrange, max(0, get()[0] + (mixermaxrange*arg)/100)))
             # key_volume() sends (keyboard character x 10), split cue/set handler this time
             if cmd in ["cue"]: set([arg, arg])
-            if cmd in ["set"]: set([int((65536*arg)/100), int((65536*arg)/100)])
+            if cmd in ["set"]: set([int((mixermaxrange*arg)/100), int((mixermaxrange*arg)/100)])
             # Reminder how mute toggle works in pyalsa
             #if cmd == "mute":   element.set_switch(0)
             #if cmd == "unmute": element.set_switch(1)
-            app.status("%s volume %d%%" % (name, int((100*get()[0]))/65536), 1)
+            app.status("%s volume %d%%" % (name, int((100*get()[0]))/mixermaxrange), 1)
             mixer.free()
         else:
             if cmd == "cue": arg = min(100, max(0, get(channel)[0] + arg))
