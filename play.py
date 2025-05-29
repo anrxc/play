@@ -1133,13 +1133,21 @@ def get_tag(pathname):
     tagb = "N/A - " + os.path.basename(pathname)
 
     # todo - try to use mutagen for ogg, mp3 and flac tags for all in one solution
-    #        - mp3 mutagen done, do ogg and flac also have the 'easy mode' of operation?
+    #        - mp3  mutagen done
+    #        - flac mutagen done
+    #        - ogg  mutagen pending
     if re.compile(".*\\.ogg$", re.I).match(pathname):
         try:
             import ogg.vorbis
             vf = ogg.vorbis.VorbisFile(pathname)
             vc = vf.comment()
             tags = vc.as_dict()
+        except: return tagb
+    elif re.compile(".*\\.flac$", re.I).match(pathname):
+        try:
+            from mutagen.flac import FLAC
+            ff = FLAC(pathname)
+            tags = ff.tags
         except: return tagb
     elif re.compile(".*\\.mp3$", re.I).match(pathname):
         try:
@@ -1179,7 +1187,7 @@ def get_tag(pathname):
     try:
         import codecs
         if artist and title:
-            if "mutagen.easyid3" in sys.modules:
+            if "mutagen" in sys.modules:
                 tagb = codecs.latin_1_encode(artist)[0] + b" - " + codecs.latin_1_encode(title)[0]
                 tagb = tagb.decode("latin-1")
             else:
@@ -1188,7 +1196,7 @@ def get_tag(pathname):
             tagb = artist
         elif title:
             tagb = title
-        if "mutagen.easyid3" in sys.modules:
+        if "mutagen" in sys.modules:
             return codecs.latin_1_encode(str(tagb))[0].decode("latin-1")
         else:
             return codecs.latin_1_encode(tagb)[0]

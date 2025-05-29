@@ -31,7 +31,7 @@ ID3:
 
         Seemingly after Python v3 none of the above mentioned projects
         have been ported to v3, support for python3-mutagen has been
-        added as a replacement.
+        added as a replacement which supports MP3, OGG and FLAC tags.
 
 Mixers:
 
