@@ -1080,7 +1080,9 @@ class PlaylistWindow(TagListWindow):
 
     def command_sort(self):
         app.status("Working...")
-        self.buffer.sort(lambda x, y: x.vp() > y.vp() or -1)
+        # todo - fix sorting in python3
+        try:    self.buffer.sort(lambda x, y: x.vp() > y.vp() or -1)
+        except: self.buffer.sort(key=lambda x: -1)
         self.bufptr = 0
         self.update()
         app.status("Sorted playlist", 1)
@@ -1132,17 +1134,18 @@ def get_tag(pathname):
     tags = {}
     tagb = "N/A - " + os.path.basename(pathname)
 
-    # todo - try to use mutagen for ogg, mp3 and flac tags for all in one solution
-    #        - mp3  mutagen done
-    #        - flac mutagen done
-    #        - ogg  mutagen pending
     if re.compile(".*\\.ogg$", re.I).match(pathname):
         try:
             import ogg.vorbis
             vf = ogg.vorbis.VorbisFile(pathname)
             vc = vf.comment()
             tags = vc.as_dict()
-        except: return tagb
+        except:
+            try:
+                from mutagen.oggvorbis import OggVorbis
+                vf = OggVorbis(pathname)
+                tags = vf.tags
+            except: return tagb
     elif re.compile(".*\\.flac$", re.I).match(pathname):
         try:
             from mutagen.flac import FLAC
@@ -1321,7 +1324,7 @@ class Player:
 
 # ------------------------------------------
 class FrameOffsetPlayer(Player):
-    re_progress = re.compile("Time.*\\s(\\d+):(\\d+).*\\[(\\d+):(\\d+)")
+    re_progress = re.compile(rb"Time.*\\s(\\d+):(\\d+).*\[(\\d+):(\\d+)")
 
     def parse_buf(self):
         match = self.re_progress.search(self.buf)
