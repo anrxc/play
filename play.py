@@ -1619,6 +1619,9 @@ class Application:
             self.channels = self.channels or \
                 [['MASTER', ossaudiodev.SOUND_MIXER_VOLUME],
                  ['PCM', ossaudiodev.SOUND_MIXER_PCM]]
+        except IOError:
+            app.status("/dev/mixer not found, modprobe snd_mixer_oss", 2)
+            return
         except ImportError:
             try:
                 import oss
@@ -1627,6 +1630,9 @@ class Application:
                 self.channels = self.channels or \
                     [['MASTER', oss.SOUND_MIXER_VOLUME],
                      ['PCM', oss.SOUND_MIXER_PCM]]
+            except IOError:
+                app.status("/dev/mixer not found, modprobe snd_mixer_oss", 2)
+                return
             except ImportError:
                 try:
                     from pyalsa import alsamixer
@@ -1656,7 +1662,10 @@ class Application:
                     # todo - potentially support python3-alsaaudio here, but why
                     #        the hell does it depend on jquery and javascript??
                     #import alsaaudio
-                    #mixer = alsaaudio.Mixer()
+                    #mixer = alsaaudio.Mixer("Master")
+                    #get, set = mixer.getvolume, mixer.setvolume
+                    #
+                    app.status("ossaudiodev and pyalsa not found", 2)
                     return
         if cmd == "toggle": self.channels.insert(0, self.channels.pop())
         name, channel = self.channels[0]
