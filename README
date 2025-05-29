@@ -14,15 +14,6 @@ Usage:
 
 Miscellaneous:
 
-        In order for either mp3info (ID3) or ogginfo to work, both
-        corresponding python modules have to be installed. Play can
-        use 'id3-py' or 'pyid3lib' for MP3 tags, and 'pyvorbis' for
-        OGG tags.
-
-        Seemingly after Python v3 none of the above mentioned projects
-        have been ported to v3, support for python3-mutagen has been
-        added.
-
         A playlist can contain URLs, but the playlist itself will have
         to be local. For mpeg streaming use splay or mplayer.
 
@@ -30,6 +21,29 @@ Miscellaneous:
         be reopened on startup unless it is attached to a tty.
 
         Remote control is available through /tmp/play-control-$USER.
+
+ID3:
+
+        In order for either mp3info (ID3) or ogginfo to work, both
+        corresponding python modules have to be installed. Play can
+        use 'id3-py' or 'pyid3lib' for MP3 tags, and 'pyvorbis' for
+        OGG tags.
+
+        Seemingly after Python v3 none of the above mentioned projects
+        have been ported to v3, support for python3-mutagen has been
+        added as a replacement.
+
+Mixers:
+
+        Starting from Python v3.13 the last built-in mixer 'ossaudiodev'
+        is being removed from core (only _some_ batteries included huh?).
+        You will have to install python3-pyalsa from the ALSA project in
+        the future to change the volume.
+
+        If you still have Python v2 or Python v3.x with 'ossaudiodev',
+        modern Linux versions will probably not want to enable /dev/mixer
+        out of the box because they prefer PipeWire and whatnot, you can
+        'modprobe snd_mixer_oss' to get /dev/mixer back.
 
 Authors:
 

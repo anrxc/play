@@ -6,7 +6,7 @@ __version__ = "play 1.00"
 """
 play - A curses front-end for various audio players based on cplay
 Copyright (C) 1998-2005 Ulf Betlehem <flu@iki.fi>
-Copyright (C) 2008-2011 Adrian C. <anrxc@sysphere.org>
+Copyright (C) 2008-2025 Adrian C. <anrxc@sysphere.org>
 
 This program is free software; you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -45,8 +45,7 @@ except ImportError: tty = None
 try: import locale; locale.setlocale(locale.LC_ALL, "")
 except: pass
 
-# TODO: see ossaudiodev note, then delete these two lines when resolved
-# - shebang left as python3, but maximum supported version is 3.12 until ossaudiodev dependency is removed
+# Supress warnings about ossaudiodev being removed in python v3.13
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -1133,8 +1132,8 @@ def get_tag(pathname):
     tags = {}
     tagb = "N/A - " + os.path.basename(pathname)
 
-    # TODO: try to use mutagen for ogg, mp3 and flac tags all in one.
-    #       - mp3 mutagen done, do ogg and flac also have the 'easy mode'?
+    # todo - try to use mutagen for ogg, mp3 and flac tags for all in one solution
+    #        - mp3 mutagen done, do ogg and flac also have the 'easy mode' of operation?
     if re.compile(".*\\.ogg$", re.I).match(pathname):
         try:
             import ogg.vorbis
@@ -1325,6 +1324,7 @@ class FrameOffsetPlayer(Player):
 
 # ------------------------------------------
 class FrameOffsetPlayerMpp(Player):
+    # todo - was "rb" proper solution for: "can't use string pattern on bytes like object" from py2 to py3?
     re_progress = re.compile(rb".*\\s(\\d+):(\\d+).*\\s(\\d+):(\\d+)")
 
     def parse_buf(self):
@@ -1348,9 +1348,7 @@ class TimeOffsetPlayer(Player):
             self.set_position(head, head+tail)
 
 # ------------------------------------------
-# TODO: apply *final* re_progress fix to other players
 class TimeOffsetPlayerMplayer(Player):
-    # TODO is "rb" decode for can't use string pattern on bytes like object?
     re_progress = re.compile(rb"^A:.*?(\d+)\.\d \([^)]+\) of (\d+)\.\d")
 
     def play(self):
@@ -1370,7 +1368,6 @@ class TimeOffsetPlayerMplayer(Player):
     def parse_buf(self):
         match = self.re_progress.search(self.buf)
         if match:
-            # TODO: double check string.atoi to int was correct
             curS, totS = list(map(int, match.groups()))
             position, length = curS, totS
             self.set_position(position, length)
@@ -1392,12 +1389,7 @@ class Timeout:
         self.dict = {}
 
     def add(self, timeout, func, args=()):
-        # TODO: fix Timeout object has no attribute __next__
-        #try:
-        #tid = self.__next__ = self.__next__ + 1
         tid = self.next = self.next + 1
-        #except AttributeError:
-        #    tid = 0
         self.dict[tid] = (func, args, time.time() + timeout)
         return tid
 
@@ -1525,6 +1517,7 @@ class Application:
         self.timeout = Timeout()
         self.play_tid = None
         self.kludge = 0
+        self.pyalsafound = 0
         self.win_filelist.listdir()
         self.control = FIFOControl()
 
@@ -1619,13 +1612,7 @@ class Application:
         except Exception as e: app.status(e, 2)
 
     def _mixer(self, cmd, arg):
-        # TODO: ossaudiodev to be removed in Python 3.13, is 'oss' OK
-        #       or must we proceed to using some PulseAudio trash?
         try:
-            # NOTE: - do not forget to 'modprobe snd_mixer_oss'
-            #       - or add to /etc/modules-load.d/auto-local.conf:
-            #         # Sound drivers
-            #         snd_mixer_oss
             import ossaudiodev
             mixer = ossaudiodev.openmixer()
             get, set = mixer.get, mixer.set
@@ -1633,20 +1620,62 @@ class Application:
                 [['MASTER', ossaudiodev.SOUND_MIXER_VOLUME],
                  ['PCM', ossaudiodev.SOUND_MIXER_PCM]]
         except ImportError:
-            # TODO: - is this newer or older than ossaudiodev? I forgot.
-            #       - if newer and no deprecation then keep using instead of any PulseAudio
-            import oss
-            mixer = oss.open_mixer()
-            get, set = mixer.read_channel, mixer.write_channel
-            self.channels = self.channels or \
-                [['MASTER', oss.SOUND_MIXER_VOLUME],
-                 ['PCM', oss.SOUND_MIXER_PCM]]
+            try:
+                import oss
+                mixer = oss.open_mixer()
+                get, set = mixer.read_channel, mixer.write_channel
+                self.channels = self.channels or \
+                    [['MASTER', oss.SOUND_MIXER_VOLUME],
+                     ['PCM', oss.SOUND_MIXER_PCM]]
+            except ImportError:
+                try:
+                    from pyalsa import alsamixer
+                    mixer = alsamixer.Mixer()
+                    mixer.attach()
+                    mixer.load()
+                    self.pyalsafound = 1
+                    try:
+                        # Why does a PulseAudio and PipeWire system only have
+                        # the Master channel now? Where are the Headphone and
+                        # PCM channels? Is that how it is now for real or is
+                        # my ThinkPad an anomaly?
+                        element = alsamixer.Element(mixer, "Master")
+                        self.channels = self.channels or [['MASTER', element], ['PCM', element]]
+                    except OSError:
+                        try:
+                            element = alsamixer.Element(mixer, "PCM")
+                            self.channels = self.channels or [['MASTER', element], ['PCM', element]]
+                        except OSError:
+                            try:
+                                element = alsamixer.Element(mixer, "Front")
+                                self.channels = self.channels or [['MASTER', element], ['PCM', element]]
+                            except OSError:
+                                return
+                    get, set = element.get_volume_tuple, element.set_volume_tuple
+                except ImportError:
+                    # todo - potentially support python3-alsaaudio here, but why
+                    #        the hell does it depend on jquery and javascript??
+                    #import alsaaudio
+                    #mixer = alsaaudio.Mixer()
+                    return
         if cmd == "toggle": self.channels.insert(0, self.channels.pop())
         name, channel = self.channels[0]
-        if cmd == "cue": arg = min(100, max(0, get(channel)[0] + arg))
-        if cmd in ["set", "cue"]: set(channel, (arg, arg))
-        app.status("%s volume %s%%" % (name, get(channel)[0]), 1)
-        mixer.close()
+        if self.pyalsafound:
+            # oss/ossaudiodev scale is 0 to 100, but pyalsa scale is 0 to 65536
+            if cmd == "cue": arg = int(min(65536, max(0, get()[0] + (65536*arg)/100)))
+            # key_volume() sends (keyboard character x 10), split cue/set handler this time
+            if cmd in ["cue"]: set([arg, arg])
+            if cmd in ["set"]: set([int((65536*arg)/100), int((65536*arg)/100)])
+            # Reminder how mute toggle works in pyalsa
+            #if cmd == "mute":   element.set_switch(0)
+            #if cmd == "unmute": element.set_switch(1)
+            app.status("%s volume %d%%" % (name, int((100*get()[0]))/65536), 1)
+            mixer.free()
+        else:
+            if cmd == "cue": arg = min(100, max(0, get(channel)[0] + arg))
+            if cmd in ["set", "cue"]: set(channel, (arg, arg))
+            app.status("%s volume %s%%" % (name, get(channel)[0]), 1)
+            mixer.close()
 
     def show_input(self):
         n = len(self.input_prompt)+1
