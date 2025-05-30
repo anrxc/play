@@ -90,10 +90,10 @@ class Keymap:
         self.methods = [None] * curses.KEY_MAX
 
     def bind(self, key, method, args=None):
-        if type(key) in (tuple, list):
+        if isinstance(key, (tuple, list)):
             for i in key: self.bind(i, method, args)
             return
-        if type(key) is str:
+        if isinstance(key, str):
             key = ord(key)
         self.methods[key] = (method, args)
 
@@ -1543,6 +1543,7 @@ class Application:
         self.play_tid = None
         self.kludge = 0
         self.pyalsafound = 0
+        self.pyalsaaudio = 0
         self.win_filelist.listdir()
         self.control = FIFOControl()
 
@@ -1681,17 +1682,35 @@ class Application:
                                 element = alsamixer.Element(mixer, "Front")
                                 self.channels = self.channels or [['MASTER', element], ['PCM', element]]
                             except OSError:
+                                app.status("pyalsa mixers Master, PCM, Front not found, try Headphones", 2)
                                 return
                     get, set, mrn = element.get_volume_tuple, element.set_volume_tuple, element.get_volume_range
                 except ImportError:
-                    # todo - potentially support python3-alsaaudio here, but why
-                    #        the hell does it depend on jquery and javascript??
-                    #import alsaaudio
-                    #mixer = alsaaudio.Mixer("Master")
-                    #get, set = mixer.getvolume, mixer.setvolume
-                    #
-                    app.status("ossaudiodev and pyalsa not found", 2)
-                    return
+                    try:
+                        import alsaaudio
+                        try:
+                            mixer = alsaaudio.Mixer("Master")
+                            get, set, mrn = mixer.getvolume, mixer.setvolume, mixer.getrange
+                            self.channels = self.channels or [['MASTER', mixer], ['PCM', mixer]]
+                            self.pyalsaaudio = 1
+                        except alsaaudio.ALSAAudioError:
+                            try:
+                                mixer = alsaaudio.Mixer("PCM")
+                                get, set, mrn = mixer.getvolume, mixer.setvolume, mixer.getrange
+                                self.channels = self.channels or [['MASTER', mixer], ['PCM', mixer]]
+                                self.pyalsaaudio = 1
+                            except alsaaudio.ALSAAudioError:
+                                try:
+                                    mixer = alsaaudio.Mixer("Front")
+                                    get, set, mrn = mixer.getvolume, mixer.setvolume, mixer.getrange
+                                    self.channels = self.channels or [['MASTER', mixer], ['PCM', mixer]]
+                                    self.pyalsaaudio = 1
+                                except alsaaudio.ALSAAudioError:
+                                    app.status("alsaaudio mixers Master, PCM, Front not found, try Headphones", 2)
+                                    return
+                    except ImportError:
+                        app.status("ossaudiodev, oss, pyalsa, alsaaudio: no mixer library found", 2)
+                        return
         if cmd == "toggle": self.channels.insert(0, self.channels.pop())
         name, channel = self.channels[0]
         if self.pyalsafound:
@@ -1703,11 +1722,16 @@ class Application:
             # key_volume() sends (keyboard character x 10), split cue/set handler this time
             if cmd in ["cue"]: set([arg, arg])
             if cmd in ["set"]: set([int((mixermaxrange*arg)/100), int((mixermaxrange*arg)/100)])
-            # Reminder how mute toggle works in pyalsa
-            #if cmd == "mute":   element.set_switch(0)
-            #if cmd == "unmute": element.set_switch(1)
             app.status("%s volume %d%%" % (name, int((100*get()[0]))/mixermaxrange), 1)
             mixer.free()
+        elif self.pyalsaaudio:
+            try:    mixermaxrange = int(mrn(pcmtype=alsaaudio.PCM_PLAYBACK, units=alsaaudio.VOLUME_UNITS_RAW)[1])
+            except: mixermaxrange = int(100)
+            if cmd == "cue": arg = int(min(mixermaxrange, max(0, get(units=alsaaudio.VOLUME_UNITS_RAW)[0] + (mixermaxrange*arg)/100)))
+            if cmd in ["cue"]: set(arg, pcmtype=alsaaudio.PCM_PLAYBACK, units=alsaaudio.VOLUME_UNITS_RAW, channel=alsaaudio.MIXER_CHANNEL_ALL)
+            if cmd in ["set"]: set(int((mixermaxrange*arg)/100), pcmtype=alsaaudio.PCM_PLAYBACK, units=alsaaudio.VOLUME_UNITS_RAW, channel=alsaaudio.MIXER_CHANNEL_ALL)
+            app.status("%s volume %d%%" % (name, int((100*get(units=alsaaudio.VOLUME_UNITS_RAW)[0]))/mixermaxrange), 1)
+            mixer.close()
         else:
             if cmd == "cue": arg = min(100, max(0, get(channel)[0] + arg))
             if cmd in ["set", "cue"]: set(channel, (arg, arg))

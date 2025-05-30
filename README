@@ -42,7 +42,8 @@ Mixers:
         Starting from Python v3.13 the last built-in mixer (ossaudiodev)
         is being removed from core (only _some_ batteries included huh?).
         You will have to install python3-pyalsa from the ALSA project in
-        the future to change the volume.
+        the future to change the volume, or alternatively install the
+        third party python3-alsaaudio library.
 
         If you still have Python v2 or Python v3.x with 'ossaudiodev',
         modern Linux versions will probably not want to enable /dev/mixer
