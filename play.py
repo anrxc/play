@@ -1324,7 +1324,8 @@ class Player:
 
 # ------------------------------------------
 class FrameOffsetPlayer(Player):
-    re_progress = re.compile(rb"Time.*\\s(\\d+):(\\d+).*\[(\\d+):(\\d+)")
+    # todo - why are warnings printed about not using \\ yet regexp fails when it is used?
+    re_progress = re.compile(rb"Time.*\s(\d+):(\d+).*\[(\d+):(\d+)")
 
     def parse_buf(self):
         match = self.re_progress.search(self.buf)
@@ -1335,8 +1336,7 @@ class FrameOffsetPlayer(Player):
 
 # ------------------------------------------
 class FrameOffsetPlayerMpp(Player):
-    # todo - was "rb" proper solution for: "can't use string pattern on bytes like object" from py2 to py3?
-    re_progress = re.compile(rb".*\\s(\\d+):(\\d+).*\\s(\\d+):(\\d+)")
+    re_progress = re.compile(rb".*\s(\d+):(\d+).*\s(\d+):(\d+)")
 
     def parse_buf(self):
         match = self.re_progress.search(self.buf)
@@ -1348,7 +1348,7 @@ class FrameOffsetPlayerMpp(Player):
 
 # ------------------------------------------
 class TimeOffsetPlayer(Player):
-    re_progress = re.compile(rb"(\\d+):(\\d+):(\\d+)")
+    re_progress = re.compile(rb"(\d+):(\d+):(\d+)")
 
     def parse_buf(self):
         match = self.re_progress.search(self.buf)
@@ -1381,6 +1381,20 @@ class TimeOffsetPlayerMplayer(Player):
         if match:
             curS, totS = list(map(int, match.groups()))
             position, length = curS, totS
+            self.set_position(position, length)
+
+# ------------------------------------------
+class TimeOffsetPlayerFfmpeg(Player):
+    re_progress = re.compile(rb" *(\d+)\.")
+
+    def parse_buf(self):
+        match = self.re_progress.match(self.buf)
+        if match:
+            offset = int(match.groups()[0])
+            # Duration is not printed during play, it can be determined externally with:
+            # "ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 %s" % pathname
+            # At first use fake length so skip works
+            position, length = offset, 300
             self.set_position(position, length)
 
 # ------------------------------------------
@@ -1821,6 +1835,10 @@ PLAYERS = [
     NoOffsetPlayer("xmp -q %s", "\\.(mod|xm|fm|s3m|med|col|669|it|mtm|stm)$"),
     NoOffsetPlayer("play %s", "\\.(aiff|au|cdr|mp3|ogg|wav)$"),
     NoOffsetPlayer("speexdec %s", "\\.spx$"),
+    TimeOffsetPlayerFfmpeg("ffplay -nodisp -autoexit -ss %d %s",
+                           r"^https?://|\.(mp[123]|ogg|opus|oga|flac|wav|m4a|m4b|aiff)$"),
+    TimeOffsetPlayerFfmpeg("avplay -nodisp -autoexit -ss %d %s",
+                           r"^https?://|\.(mp[123]|ogg|opus|oga|flac|wav|m4a|m4b|aiff)$"),
     ]
 
 MACRO = {}

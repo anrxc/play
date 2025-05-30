@@ -1,10 +1,14 @@
 Description:
 
-        play is a curses front-end for various audio players, based on
-        cplay. It aims to provide a power-user-friendly interface with
-        simple filelist and playlist control. play is written in
-        Python and can use either pyncurses or the standard curses
-        module.
+        play/play.py is a curses front-end for various audio players,
+        based on cplay. It aims to provide a power-user-friendly
+        interface with simple filelist and playlist control. play is
+        written in Python and can use either pyncurses or the standard
+        curses module.
+
+        Colors are supported! If you'd like it to be even more colorful
+        search for the string "colorful" in the source code and follow
+        the instructions from the comments.
 
 Usage:
 
@@ -35,7 +39,7 @@ ID3:
 
 Mixers:
 
-        Starting from Python v3.13 the last built-in mixer 'ossaudiodev'
+        Starting from Python v3.13 the last built-in mixer (ossaudiodev)
         is being removed from core (only _some_ batteries included huh?).
         You will have to install python3-pyalsa from the ALSA project in
         the future to change the volume.
@@ -47,10 +51,13 @@ Mixers:
 
 Authors:
 
-        play is being maintained by Adrian C. After waiting over 2
-        years for cplay's home, and code, to resurface it was finally
+        play is being maintained by Adrian C. (aic) After waiting over
+        2 years for cplay's home (and code) to resurface it was finally
         forked. This exceptional software, originally written by Ulf
         Betlehem, should not be forgotten!
 
         MPlayer support was added to play from the excellent work done
         by Tom Adams and Tomi Pievilainen on GitHub.com.
+
+        FFMPeg support was added to play from the excellent work done
+        by Andreas van Cranenburgh on GitHub.com
