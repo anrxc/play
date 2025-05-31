@@ -35,6 +35,7 @@ import signal
 import string
 import select
 import subprocess
+from functools import cmp_to_key
 
 try: from ncurses import curses
 except ImportError: import curses
@@ -1080,9 +1081,7 @@ class PlaylistWindow(TagListWindow):
 
     def command_sort(self):
         app.status("Working...")
-        # todo - fix sorting in python3
-        try:    self.buffer.sort(lambda x, y: x.vp() > y.vp() or -1)
-        except: self.buffer.sort(key=lambda x: -1)
+        self.buffer.sort(key=cmp_to_key(lambda x, y: x.vp() > y.vp() or -1))
         self.bufptr = 0
         self.update()
         app.status("Sorted playlist", 1)
