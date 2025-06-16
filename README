@@ -60,5 +60,6 @@ Authors:
         MPlayer support was added to play from the excellent work done
         by Tom Adams and Tomi Pievilainen on GitHub.com.
 
-        FFMPeg support was added to play from the excellent work done
-        by Andreas van Cranenburgh on GitHub.com
+        FFMPeg support was partially[1] included from the excellent
+        work done by Andreas van Cranenburgh on GitHub.com (1. any
+        poorly optimized calls to 'ffprobe' are of my own doing).

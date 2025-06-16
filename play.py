@@ -1384,16 +1384,50 @@ class TimeOffsetPlayerMplayer(Player):
 
 # ------------------------------------------
 class TimeOffsetPlayerFfmpeg(Player):
+    ff_duration = {}
     re_progress = re.compile(rb" *(\d+)\.")
+    # When does it show it in this format on the elapsed frame line?
+    # Even when it says this it still printed the "Duration:" line:
+    # - "Estimating duration from bitrate, this may be inaccurate."
+    re_duration = re.compile(rb"time=(\d+):(\d+):(\d+).(\d+)")
+
+    def parse_ffprobe(self, filepath):
+        try:
+            return self.ff_duration[filepath]
+        except KeyError:
+            # Duration default format (sexagesimal)
+            #re_duration = re.compile(rb"Duration: (\d+):(\d+):(\d+).(\d+)")
+            # Duration already converted by ffprobe -show_entries
+            #re_duration = re.compile(rb"duration=(\d+).(\d+)")
+            # From python v3.7 output duration only, avoid regexp
+            try:
+                process = subprocess.run(['ffprobe', '-hide_banner', '-v', 'quiet',
+                                          '-show_entries', 'format=duration',
+                                          '-of', 'default=noprint_wrappers=1:nokey=1',
+                                          '-i',  filepath],
+                                         capture_output=True,
+                                         text=True,
+                                         timeout=6)
+            #except FileNotFoundError:
+            except:
+                return 300
+            try:
+                self.ff_duration[filepath] = int(float(process.stdout))
+                return int(float(process.stdout))
+            except:
+                return 300
 
     def parse_buf(self):
         match = self.re_progress.match(self.buf)
+        durat = self.re_duration.match(self.buf)
         if match:
             offset = int(match.groups()[0])
-            # Duration is not printed during play, it can be determined externally with:
-            # "ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 %s" % pathname
-            # At first use fake length so skip works
-            position, length = offset, 300
+            position = offset
+            if durat:
+                h, m, s, ms = list(map(int, durat.groups()))
+                length = h*3600+m*60+s
+            else:
+                length = self.parse_ffprobe(self.entry.pathname)
             self.set_position(position, length)
 
 # ------------------------------------------
@@ -1858,9 +1892,9 @@ PLAYERS = [
     NoOffsetPlayer("xmp -q %s", "\\.(mod|xm|fm|s3m|med|col|669|it|mtm|stm)$"),
     NoOffsetPlayer("play %s", "\\.(aiff|au|cdr|mp3|ogg|wav)$"),
     NoOffsetPlayer("speexdec %s", "\\.spx$"),
-    TimeOffsetPlayerFfmpeg("ffplay -nodisp -autoexit -ss %d %s",
+    TimeOffsetPlayerFfmpeg("ffplay -nodisp -autoexit -hide_banner -ss %d %s",
                            r"^https?://|\.(mp[123]|ogg|opus|oga|flac|wav|m4a|m4b|aiff)$"),
-    TimeOffsetPlayerFfmpeg("avplay -nodisp -autoexit -ss %d %s",
+    TimeOffsetPlayerFfmpeg("avplay -nodisp -autoexit -hide_banner -ss %d %s",
                            r"^https?://|\.(mp[123]|ogg|opus|oga|flac|wav|m4a|m4b|aiff)$"),
     ]
 
